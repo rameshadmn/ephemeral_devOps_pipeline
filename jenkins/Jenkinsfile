@@ -1,0 +1,61 @@
+pipeline {
+    agent any
+
+    environment {
+        AWS_REGION           = 'us-east-1'
+        ENVIRONMENT_TAG      = 'ephemeral'
+        // Replace with your Lambda function's name
+        LAMBDA_FUNCTION_NAME = 'Your-Lambda-Function-Name'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                // Replace with your repository URL
+                git 'https://github.com/your-repo/your-project.git'
+            }
+        }
+        stage('Terraform Init') {
+            steps {
+                sh 'terraform init'
+            }
+        }
+        stage('Terraform Plan') {
+            steps {
+                sh 'terraform plan -out=tfplan -var="environment_tag=${ENVIRONMENT_TAG}"'
+            }
+        }
+        stage('Terraform Apply') {
+            steps {
+                sh 'terraform apply -auto-approve tfplan'
+            }
+        }
+        stage('Security Scan') {
+            steps {
+                // Replace with your actual security scanning command (e.g., OWASP ZAP)
+                sh 'echo "Running security scan..."'
+                // Example: sh 'your-security-scan-tool ./infrastructure'
+            }
+        }
+        stage('Application Tests') { // Add application-specific tests
+            steps {
+                // Example using Gradle
+                sh 'echo "Running application tests..."'
+                // Example: sh './gradlew test'
+            }
+        }
+        stage('Self Destruct') {
+            steps {
+                script {
+                    sh "aws lambda invoke --function-name ${LAMBDA_FUNCTION_NAME} --region ${AWS_REGION} --invocation-type Event --payload '{}' output.json"
+                }
+            }
+        }
+    }
+    post {
+        always {
+            // Cleanup any temporary resources, if needed.
+            deleteDir()
+        }
+    }
+}
